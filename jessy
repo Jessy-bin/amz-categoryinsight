@@ -1,0 +1,212 @@
+<head>
+<meta charset="UTF-8">
+<title>Amazon Category Insight Converter</title>
+
+<style>
+body{
+    font-family:Arial;
+    background:#f5f5f5;
+    margin:40px;
+}
+
+.container{
+    max-width:1000px;
+    margin:auto;
+    background:white;
+    padding:30px;
+    border-radius:10px;
+    box-shadow:0 0 10px rgba(0,0,0,.15);
+}
+
+textarea{
+    width:100%;
+    height:300px;
+    font-family:Consolas;
+    font-size:13px;
+}
+
+button{
+    margin-top:15px;
+    margin-right:10px;
+    padding:12px 25px;
+    cursor:pointer;
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:25px;
+}
+
+th,td{
+    border:1px solid #ddd;
+    padding:8px;
+    text-align:center;
+}
+
+th{
+    background:#333;
+    color:white;
+}
+</style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+<h2>Amazon Category Insight Converter</h2>
+
+<textarea id="jsonInput" placeholder="Paste Amazon Response Here..."></textarea>
+
+<br>
+
+<button onclick="convert()">Convert</button>
+<button onclick="downloadCSV()">Download CSV</button>
+
+<table id="resultTable">
+
+<thead>
+<tr>
+<th>Month</th>
+<th>Units Sold</th>
+<th>Net Sales</th>
+</tr>
+</thead>
+
+<tbody></tbody>
+
+</table>
+
+</div>
+
+<script>
+
+let finalData=[];
+
+function convert(){
+
+    finalData=[];
+
+    let txt=document.getElementById("jsonInput").value;
+
+    try{
+
+        let json=JSON.parse(txt);
+
+        let unitMap={};
+        let salesMap={};
+
+        if(json.demand.unitSold.l12m){
+
+            json.demand.unitSold.l12m.graphDataPointsList.forEach(x=>{
+
+                let d=new Date(x.label);
+
+                let month=d.toLocaleString("en-US",{month:"short"});
+
+                let year=String(d.getFullYear()).substring(2);
+
+                unitMap[month+"-"+year]=x.value;
+
+            });
+
+        }
+
+        if(json.demand.netShippedGmsYOY.pr_ye){
+
+            json.demand.netShippedGmsYOY.pr_ye.graphDataPointsList.forEach(x=>{
+
+                let d = new Date(x.label);
+
+                let month = d.toLocaleString("en-US",{month:"short"});
+
+                let year = String(d.getFullYear()).substring(2);
+
+                salesMap[month+"-"+year] = x.value;
+
+            });
+
+        }
+
+
+
+        let months=[...new Set([...Object.keys(unitMap),...Object.keys(salesMap)])];
+
+        months.sort((a,b)=>{
+
+            return new Date("01-"+a)-new Date("01-"+b);
+
+        });
+
+        let tbody=document.querySelector("#resultTable tbody");
+
+        tbody.innerHTML="";
+
+        months.forEach(m=>{
+
+            let row={
+                month:m,
+                unit:unitMap[m]??"",
+                sales:salesMap[m]??""
+            };
+
+            finalData.push(row);
+
+            tbody.innerHTML+=`
+            <tr>
+                <td>${row.month}</td>
+                <td>${Number(row.unit).toLocaleString()}</td>
+                <td>${Number(row.sales).toLocaleString()}</td>
+            </tr>
+            `;
+
+        });
+
+        alert("완료!");
+
+    }
+
+    catch(e){
+
+        alert(e);
+
+    }
+
+}
+
+function downloadCSV(){
+
+    if(finalData.length==0){
+
+        alert("먼저 Convert 하세요.");
+
+        return;
+
+    }
+
+    let csv="Month,Units Sold,Net Sales\n";
+
+    finalData.forEach(r=>{
+
+        csv+=`${r.month},${r.unit},${r.sales}\n`;
+
+    });
+
+    let blob=new Blob([csv],{type:"text/csv"});
+
+    let a=document.createElement("a");
+
+    a.href=URL.createObjectURL(blob);
+
+    a.download="Category_Insight.csv";
+
+    a.click();
+
+}
+
+</script>
+
+</body>
+</html>
